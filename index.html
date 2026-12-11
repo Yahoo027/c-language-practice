@@ -30,7 +30,7 @@ button:disabled{opacity:.45;cursor:default}
 </head>
 <body>
 <h1>C语言练习 <span class="badge">高级语言程序设计</span></h1>
-<div class="notice">主卷 40 题，已收 38 题（缺 Q39、Q40），另加第二套 1 道不重复题，共 39 道；Q38 的 D 选项未拍到，暂只有 A、B、C 三个选项。每轮随机抽 20 道，每题 1 分（练习分，与考试原分值无关）。错题本保存在本机浏览器里，刷新、关掉再打开都还在，只有清理浏览器缓存才会丢。</div>
+<div class="notice">主卷 40 题，已收 38 题（缺 Q39、Q40），另加第二套 1 道不重复题，共 39 道；Q38 的 D 选项未拍到，暂只有 A、B、C 三个选项。每轮随机抽 20 道，每题 1 分（练习分，与考试原分值无关）。错题本保存在本机浏览器里，刷新、关掉再打开都还在，只有清理浏览器缓存才会丢。错题答对后不会自动移出，由你自己决定；又答错的会留在错题本里，可以马上接着练。</div>
 <p>
 <button id="btnNew">开始练习 / 换一套</button>
 <button id="btnWrong" class="secondary">只练错题</button>
@@ -85,10 +85,16 @@ function startWrong(){
 function render(){
   const list = document.getElementById("list");
   list.innerHTML = "";
+  const wbAll = loadWrong();
   current.forEach((q, idx)=>{
     const div = document.createElement("div"); div.className="q";
     const h = document.createElement("h3");
     h.textContent = "第 " + (idx+1) + " 题 · " + q.label;
+    if(wbAll[String(q.id)]!==undefined){
+      const bd = document.createElement("span"); bd.className="badge";
+      bd.textContent = "错题本 · 错过 " + wbAll[String(q.id)] + " 次";
+      h.appendChild(bd);
+    }
     const zoom = document.createElement("button"); zoom.className="secondary"; zoom.style.cssText="float:right;padding:2px 8px;font-size:13px";
     zoom.textContent = "放大查看";
     zoom.onclick = ()=> openModal(q.label, q.stem);
@@ -154,17 +160,36 @@ function doSubmit(){
   sc.textContent = "得分：" + right + " / " + total + " 分（每题 1 分）";
   const after = document.getElementById("after");
   after.innerHTML = "";
+  const wrongNow = current.filter(q=>{ const s=answers[String(q.id)]; return s!==undefined && s!==q.correct; });
+  const rightInBook = current.filter(q=> answers[String(q.id)]===q.correct && w[String(q.id)]!==undefined);
   if(mode==="wrong"){
     const p = document.createElement("p");
-    p.textContent = "本轮答对的错题不会自动移出，由你自己决定。";
+    p.textContent = "这轮错题 " + total + " 道：答对 " + right + " 道，又错 " + wrongNow.length + " 道。答对的还留在错题本里，由你决定要不要移出（每道题下面也能单独移出）；又错的继续留在错题本里，可以马上接着练。";
     after.appendChild(p);
-    const all = document.createElement("button"); all.textContent="全部移出";
-    all.onclick = ()=>{ const w2=loadWrong(); current.forEach(q=>{ if(answers[String(q.id)]===q.correct) delete w2[String(q.id)]; }); saveWrong(w2); updateWrongCount(); render(); };
-    const keep = document.createElement("button"); keep.className="secondary"; keep.textContent="都留着";
-    keep.onclick = ()=>{ openModal("已保留", "错题都留在错题本里，下次还可以继续练。"); };
-    after.appendChild(all); after.appendChild(keep);
+    if(wrongNow.length){
+      const cont = document.createElement("button");
+      cont.textContent = "继续练又错的 " + wrongNow.length + " 道";
+      cont.onclick = ()=> newRound(shuffle(wrongNow), "wrong");
+      after.appendChild(cont);
+    }
+    if(rightInBook.length){
+      const all = document.createElement("button"); all.className="secondary";
+      all.textContent = "全部移出答对的 " + rightInBook.length + " 道";
+      all.onclick = ()=>{ const w2=loadWrong(); rightInBook.forEach(q=>{ delete w2[String(q.id)]; }); saveWrong(w2); updateWrongCount(); render(); all.textContent="已移出"; all.disabled=true; };
+      const keep = document.createElement("button"); keep.className="secondary"; keep.textContent="都留着";
+      keep.onclick = ()=>{ openModal("已保留", "答对的错题都留在错题本里，下次还可以继续练。"); };
+      after.appendChild(all); after.appendChild(keep);
+    }
+  } else if(wrongNow.length){
+    const p = document.createElement("p");
+    p.textContent = "这轮答错 " + wrongNow.length + " 道，已记入错题本。";
+    after.appendChild(p);
+    const go = document.createElement("button");
+    go.textContent = "只练错题（共 " + Object.keys(w).length + " 道）";
+    go.onclick = startWrong;
+    after.appendChild(go);
   }
-  const again = document.createElement("button"); again.className="secondary"; again.textContent="换一套";
+  const again = document.createElement("button"); again.className="secondary"; again.textContent="换一套随机题";
   again.onclick = startAll;
   after.appendChild(again);
   render();
